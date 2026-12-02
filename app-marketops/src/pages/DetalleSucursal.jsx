@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import Header from '../components/Header.jsx';
 
 export default function DetalleSucursal({ sucursales, setSucursales }) {
@@ -8,7 +8,7 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
   const navigate = useNavigate();
   const usuario = JSON.parse(localStorage.getItem('usuario_marketops'));
 
-  // Si alguien entra directo a /dashboard sin iniciar sesión, lo devuelve al login
+
   useEffect(() => {
     if (!usuario) {
       navigate('/');
