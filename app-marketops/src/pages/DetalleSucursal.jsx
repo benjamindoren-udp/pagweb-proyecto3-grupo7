@@ -52,7 +52,7 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
     try {
       setGuardando(true);
 
-      const res = await fetch(`/api/sucursales/${sucursal._id}`, {
+     const res = await fetch(`http://localhost:3000/api/sucursales/${sucursal._id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
