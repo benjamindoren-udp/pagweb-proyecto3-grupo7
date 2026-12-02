@@ -11,7 +11,7 @@ const usuarioSchema = new mongoose.Schema({
   id: { type: Number, required: true, unique: true },
   nombre: { type: String, required: true, trim: true },
   rol: {
-    type: String,
+    type: String, 
     required: true,
     enum: ['Tecnico', 'Administrador', 'Encargado']
   },
