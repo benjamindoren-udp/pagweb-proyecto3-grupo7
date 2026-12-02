@@ -94,16 +94,6 @@ export default function Login() {
           <button className="primary-button" type="submit" disabled={cargando}>
             {cargando ? 'Validando...' : 'Ingresar'}
           </button>
-
-          <div className="debug-links">
-            <strong>Acceso de prueba</strong>
-            <span>Para revisar las distintas pantallas:</span>
-            <div>
-              <Link to="/dashboard">Panel técnico</Link>
-              <Link to="/admin">Panel administrador</Link>
-              <Link to="/sucursal/maipu">Detalle de sucursal</Link>
-            </div>
-          </div>
         </form>
       </section>
     </div>
