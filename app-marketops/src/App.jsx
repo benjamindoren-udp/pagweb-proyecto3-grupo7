@@ -9,7 +9,7 @@ export default function App() {
   const [sucursales, setSucursales] = useState([]);
 
   useEffect(() => {
-    fetch('http://127.0.0.1:3000/api/sucursales')
+    fetch('/api/sucursales')
       .then(async (res) => {
         const dato = await res.json();
         if (!res.ok) throw new Error(dato.error || `Error HTTP: ${res.status}`);
