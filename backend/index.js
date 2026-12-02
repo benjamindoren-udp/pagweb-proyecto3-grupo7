@@ -43,6 +43,15 @@ const Sucursal = mongoose.model('Sucursal', sucursalSchema, 'sucursales');
 
 const cliente = new MongoClient(process.env.MONGODB_URI);
 
+function normalizarTexto(texto) {
+  if (!texto) return '';
+  return texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
 app.use(cors());
 app.use(express.json());
 
@@ -102,20 +111,28 @@ app.post('/api/logout', (req, res) => {
   return res.status(204).send();
 });
 
-// Actualizar estados de equipos de una sucursal con validación en servidor
+// Actualizar estados de equipos de una sucursal con autorización y validación en servidor
 app.patch('/api/sucursales/:id', async (req, res) => {
   try {
+    const rolUsuario = req.headers['x-usuario-rol'];
+    const sucursalUsuario = req.headers['x-usuario-sucursal'];
+
+    // 1. Verificar que venga identidad/sesión en la petición
+    if (!rolUsuario) {
+      return res.status(401).json({ error: 'No autorizado: debe iniciar sesión' });
+    }
+
     const { id } = req.params;
     const { working, failures, outOfService } = req.body;
 
-    // 1. Validar que los tres arreglos vengan en el body
+    // 2. Validar que los tres arreglos vengan en el body
     if (!Array.isArray(working) || !Array.isArray(failures) || !Array.isArray(outOfService)) {
       return res.status(400).json({
         error: 'Formato inválido: working, failures y outOfService deben ser arreglos'
       });
     }
 
-    // 2. Validar que cada falla tenga ID numérico y motivo obligatorio no vacío
+    // 3. Validar que cada falla tenga ID numérico y motivo obligatorio no vacío
     for (const falla of failures) {
       if (typeof falla?.id !== 'number' || typeof falla?.description !== 'string' || !falla.description.trim()) {
         return res.status(400).json({
@@ -124,12 +141,6 @@ app.patch('/api/sucursales/:id', async (req, res) => {
       }
     }
 
-    // 3. Sanitizar descripciones
-    const failuresLimpios = failures.map((f) => ({
-      id: f.id,
-      description: f.description.trim()
-    }));
-
     await cliente.connect();
     const db = cliente.db('MarketOps');
 
@@ -137,15 +148,30 @@ app.patch('/api/sucursales/:id', async (req, res) => {
       ? { $or: [{ _id: new ObjectId(id) }, { _id: id }] }
       : { _id: id };
 
+    const sucursalActual = await db.collection('Equipos').findOne(filtro);
+    if (!sucursalActual) {
+      return res.status(404).json({ error: 'Sucursal no encontrada' });
+    }
+
+    // 4. Autorización por rol: solo Administrador puede editar cualquier sucursal
+    const esAdmin = normalizarTexto(rolUsuario) === 'administrador' || normalizarTexto(rolUsuario) === 'admin';
+    if (!esAdmin && normalizarTexto(sucursalActual.name) !== normalizarTexto(sucursalUsuario)) {
+      return res.status(403).json({
+        error: 'Acceso denegado: no tienes permisos para modificar otra sucursal'
+      });
+    }
+
+    // 5. Sanitizar descripciones y actualizar
+    const failuresLimpios = failures.map((f) => ({
+      id: f.id,
+      description: f.description.trim()
+    }));
+
     const resultado = await db.collection('Equipos').findOneAndUpdate(
       filtro,
       { $set: { working, failures: failuresLimpios, outOfService } },
       { returnDocument: 'after' }
     );
-
-    if (!resultado) {
-      return res.status(404).json({ error: 'Sucursal no encontrada' });
-    }
 
     return res.status(200).json(resultado);
   } catch (error) {
