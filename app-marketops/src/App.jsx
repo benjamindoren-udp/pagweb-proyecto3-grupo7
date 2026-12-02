@@ -13,7 +13,7 @@ export default function App() {
     setCargando(true);
     setErrorCarga('');
 
-    fetch('/api/sucursales')
+    fetch('http://localhost:3000/api/sucursales')
       .then(async (res) => {
         const dato = await res.json();
         if (!res.ok) throw new Error(dato.error || `Error HTTP: ${res.status}`);
