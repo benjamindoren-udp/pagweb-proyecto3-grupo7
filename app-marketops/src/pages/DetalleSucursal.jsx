@@ -4,10 +4,15 @@ import Header from '../components/Header.jsx';
 
 export default function DetalleSucursal({ sucursales, setSucursales }) {
   const { slug } = useParams();
-  
   const navigate = useNavigate();
   const usuario = JSON.parse(localStorage.getItem('usuario_marketops'));
 
+  // Estados locales para controlar el modal y sus validaciones
+  const [equipoAEditar, setEquipoAEditar] = useState(null);
+  const [nuevoEstadoPending, setNuevoEstadoPending] = useState('');
+  const [motivoTexto, setMotivoTexto] = useState('');
+  const [errorMotivo, setErrorMotivo] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     if (!usuario) {
@@ -16,12 +21,6 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
   }, [usuario, navigate]);
 
   if (!usuario) return null;
-  // Estados locales para controlar el modal y sus validaciones
-  const [equipoAEditar, setEquipoAEditar] = useState(null);
-  const [nuevoEstadoPending, setNuevoEstadoPending] = useState('');
-  const [motivoTexto, setMotivoTexto] = useState('');
-  const [errorMotivo, setErrorMotivo] = useState('');
-  const [guardando, setGuardando] = useState(false);
 
   const sucursal = sucursales.find((item) => item.slug === slug);
   if (!sucursal) return <Navigate to="/dashboard" replace />;
@@ -56,7 +55,9 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
       const res = await fetch(`/api/sucursales/${sucursal._id}`, {
         method: 'PATCH',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-usuario-rol': usuario.rol || '',
+          'x-usuario-sucursal': usuario.sucursal || ''
         },
         body: JSON.stringify({
           working,
@@ -77,7 +78,7 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
       return true;
     } catch (error) {
       console.error('Error al guardar en la base de datos:', error);
-      setErrorMotivo('No se pudo guardar el cambio en la base de datos.');
+      setErrorMotivo(error.message || 'No se pudo guardar el cambio en la base de datos.');
       return false;
     } finally {
       setGuardando(false);
@@ -236,10 +237,11 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
             </p>
 
             <div className="form-group">
-              <label>
+              <label htmlFor="motivo-cambio">
                 Motivo del cambio <span>*</span>
               </label>
               <textarea
+                id="motivo-cambio"
                 rows="3"
                 placeholder="Escribe el motivo obligatoriamente..."
                 value={motivoTexto}
@@ -255,6 +257,7 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
               <button
                 type="button"
                 className="btn-secondary"
+                disabled={guardando}
                 onClick={() => setEquipoAEditar(null)}
               >
                 Cancelar
@@ -262,9 +265,10 @@ export default function DetalleSucursal({ sucursales, setSucursales }) {
               <button
                 type="button"
                 className="btn-primary"
+                disabled={guardando}
                 onClick={confirmarCambioConMotivo}
               >
-               Guardar cambios
+                {guardando ? 'Guardando...' : 'Guardar cambios'}
               </button>
             </div>
           </div>
