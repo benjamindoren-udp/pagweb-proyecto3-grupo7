@@ -5,7 +5,24 @@ import mongoose from 'mongoose';
 import {MongoClient, ObjectId} from 'mongodb';
 const app = express();
 const PORT = 3000;
+const usuarioSchema = new mongoose.Schema({
+  id: { type: Number, required: true, unique: true },
+  nombre: { type: String, required: true, trim: true },
+  rol: {
+    type: String,
+    required: true,
+    enum: ['Tecnico', 'Administrador', 'Encargado']
+  },
+  sucursal: {
+    type: String,
+    required: true,
+    enum: ['Santiago Centro', 'Maipu', 'La Florida', 'Puente Alto']
+  },
+  contrasenia: { type: String, default: '' }
+});
 
+
+export const Usuario = mongoose.model('Usuario', usuarioSchema, 'Usuarios');
 
 const sucursalSchema = new mongoose.Schema({
   id: Number,
@@ -33,7 +50,6 @@ app.get('/api/sucursales', async (req, res) => {
     const db = cliente.db('MarketOps');
     const datos = await db.collection('Equipos').find().toArray();
     const colecciones = await db.listCollections().toArray();
-    console.log('Colecciones disponibles:', colecciones.map(c => c.name));
     res.status(200).json(datos);
   } catch (error) {
     console.error(error);
@@ -41,10 +57,46 @@ app.get('/api/sucursales', async (req, res) => {
   }
 });
 
+app.post('/api/login', async (req, res) => {
+  const { nombre, contrasenia } = req.body;
+
+  try {
+    const usuario = await Usuario.findOne({
+      nombre: { $regex: new RegExp(`^${nombre.trim()}$`, 'i') }
+    });
+    
+    if (!usuario) {
+      return res.status(401).json({ mensaje: 'Usuario o contraseña incorrectos' });
+    }
+
+  
+    const passGuardada = usuario.contrasenia || '';
+    const passIngresada = contrasenia || '';
+
+    if (passGuardada !== passIngresada) {
+      return res.status(401).json({ mensaje: 'Usuario o contraseña incorrectos' });
+    }
+
+    
+    return res.json({
+      _id: usuario._id,
+      id: usuario.id,
+      nombre: usuario.nombre,
+      rol: usuario.rol,
+      sucursal: usuario.sucursal
+    });
+
+  } catch (error) {
+    console.error('Error en login:', error);
+    return res.status(500).json({ mensaje: 'Error interno del servidor' });
+  }
+});
+
+
 
 app.patch('/api/sucursales/:id', async (req, res) => {
   try {
-    const db = cleinte.db('MarketOps');
+    const db = cliente.db('MarketOps');
     const { id } = req.params;
     const { working, failures, outOfService } = req.body;
 
@@ -72,7 +124,9 @@ app.patch('/api/sucursales/:id', async (req, res) => {
 
 const startServer = async () => {
     try{
-        await mongoose.connect(process.env.MONGODB_URI);
+        await mongoose.connect(process.env.MONGODB_URI, {
+      dbName: 'MarketOps'
+      });
         app.listen(PORT);
         console.log('servidor iniciado');
     }catch (err) {

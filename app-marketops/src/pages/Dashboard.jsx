@@ -1,32 +1,48 @@
-import { useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import Header from '../components/Header.jsx';
 import SucursalCard from '../components/SucursalCard.jsx';
 
-export default function Dashboard({ rol = 'Técnico', sucursales = [], usuario = null }) {
-  const rolActual = (rol || usuario?.rol || 'Técnico').toLowerCase();
+function normalizarSlug(texto) {
+  if (!texto) return '';
+  return texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
+export default function Dashboard({ sucursales = [] }) {
+  const navigate = useNavigate();
+  const [filtro, setFiltro] = useState('todas');
+
+  const usuarioLogueado = useMemo(() => {
+    const guardado = localStorage.getItem('usuario_marketops');
+    return guardado ? JSON.parse(guardado) : null;
+  }, []);
+
+  // Redirección si no hay sesión activa
+  useEffect(() => {
+    if (!usuarioLogueado) {
+      navigate('/');
+    }
+  }, [usuarioLogueado, navigate]);
+
+  const rolActual = (usuarioLogueado?.rol || 'Técnico').toLowerCase();
   const esAdmin = rolActual === 'administrador' || rolActual === 'admin';
-  const esEncargado = rolActual === 'encargado';
-  const esTecnico = rolActual === 'técnico' || rolActual === 'tecnico';
+  const sucursalUsuarioSlug = normalizarSlug(usuarioLogueado?.sucursal);
 
-  if (!usuario && !esAdmin && !esEncargado && !esTecnico) {
-    return <Navigate to="/" replace />;
-  }
-
-  const sucursalUsuario = usuario?.slug?.toLowerCase();
-
+  // Filtramos las sucursales: Administrador ve todas; Encargado y Técnico ven solo la suya
   const sucursalesPermitidas = useMemo(() => {
     if (esAdmin) return sucursales;
-    if (sucursalUsuario) {
-      return sucursales.filter((sucursal) => sucursal.slug.toLowerCase() === sucursalUsuario);
+    if (sucursalUsuarioSlug) {
+      return sucursales.filter(
+        (sucursal) => sucursal.slug.toLowerCase() === sucursalUsuarioSlug
+      );
     }
     return sucursales;
-  }, [esAdmin, sucursalUsuario, sucursales]);
-
-  const [filtro, setFiltro] = useState('todas');
-  const sucursalesConFallas = sucursalesPermitidas.filter((s) => s.failures.length > 0);
-  const totalFallas = sucursalesPermitidas.reduce((total, s) => total + s.failures.length, 0);
-  const totalOperativos = sucursalesPermitidas.reduce((total, s) => total + s.working.length, 0);
+  }, [esAdmin, sucursalUsuarioSlug, sucursales]);
 
   const sucursalesVisibles = useMemo(() => {
     if (filtro === 'fallas') return sucursalesPermitidas.filter((s) => s.failures.length > 0);
@@ -34,16 +50,27 @@ export default function Dashboard({ rol = 'Técnico', sucursales = [], usuario =
     return sucursalesPermitidas;
   }, [filtro, sucursalesPermitidas]);
 
-  const fallasConsolidadas = sucursalesPermitidas.flatMap((s) => s.failures.map((f) => ({ ...f, branch: s })));
+  if (!usuarioLogueado) return null;
+
+  const sucursalesConFallas = sucursalesPermitidas.filter((s) => s.failures.length > 0);
+  const totalFallas = sucursalesPermitidas.reduce((total, s) => total + s.failures.length, 0);
+  const totalOperativos = sucursalesPermitidas.reduce((total, s) => total + s.working.length, 0);
+  const fallasConsolidadas = sucursalesPermitidas.flatMap((s) =>
+    s.failures.map((f) => ({ ...f, branch: s }))
+  );
+
+  function cerrarSesion() {
+    localStorage.removeItem('usuario_marketops');
+    navigate('/');
+  }
 
   return (
     <>
-      <Header title="MarketOps — Dashboard de Equipos" subtitle={`Vista de ${rolActual} · Datos de demostración`} />
+      <Header
+        title="MarketOps — Dashboard de Equipos"
+        subtitle={`Hola, ${usuarioLogueado.nombre} (${usuarioLogueado.rol} · ${usuarioLogueado.sucursal})`}
+      />
       <main>
-        <div className="nota-ejemplo">
-          <b>Ejemplo:</b> se muestran datos de ejemplo del HTML original. El inicio de sesión y los datos aún no están conectados a un backend.
-        </div>
-
         <h2>Resumen general</h2>
         <section className="resumen">
           <div className="tarjeta-resumen"><div className="valor">{sucursalesPermitidas.length}</div><div className="etiqueta">Sucursales monitoreadas</div></div>
@@ -76,7 +103,16 @@ export default function Dashboard({ rol = 'Técnico', sucursales = [], usuario =
           {sucursalesVisibles.map((sucursal) => <SucursalCard key={sucursal.slug} sucursal={sucursal} />)}
         </section>
       </main>
-      <footer>MarketOps · Proyecto Grupo 7 · <Link to="/">Cerrar sesión de demostración</Link></footer>
+      <footer>
+        MarketOps · Proyecto Grupo 7 ·{' '}
+        <button
+          type="button"
+          onClick={cerrarSesion}
+          style={{ background: 'none', border: 'none', color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
+        >
+          Cerrar sesión
+        </button>
+      </footer>
     </>
   );
 }

@@ -5,13 +5,44 @@ import heroImage from '../assets/login-bg.jpeg';
 export default function Login() {
   const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
   const navigate = useNavigate();
 
-  function iniciarSesion(event) {
+  async function iniciarSesion(event) {
     event.preventDefault();
-    // La autenticación real no está implementada: este acceso solo permite probar la maqueta.
-    navigate('/dashboard');
-  }
+    setError('');
+    setCargando(true);
+
+    try {
+      const response = await fetch('http://localhost:3000/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nombre: usuario,
+          contrasenia: password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.mensaje || 'Credenciales incorrectas');
+        setCargando(false);
+        return;
+      }
+
+      localStorage.setItem('usuario_marketops', JSON.stringify(data));
+      
+      navigate('/dashboard');
+    } catch (err) {
+      setError('No se pudo conectar con el servidor');
+    } finally {
+      setCargando(false);
+    }
+  } // <-- Aquí termina iniciarSesion (se eliminó la llave extra que seguía)
 
   return (
     <div className="login-page">
@@ -34,12 +65,36 @@ export default function Login() {
             <h2>Iniciar sesión</h2>
             <p>Ingresa tus datos para continuar.</p>
           </div>
+
           <label htmlFor="usuario">Usuario</label>
-          <input id="usuario" name="usuario" type="text" placeholder="Ingrese el usuario" autoComplete="username" value={usuario} onChange={(e) => setUsuario(e.target.value)} required />
+          <input
+            id="usuario"
+            name="usuario"
+            type="text"
+            placeholder="Ej: Camila Soto"
+            autoComplete="username"
+            value={usuario}
+            onChange={(e) => setUsuario(e.target.value)}
+            required
+          />
+
           <label htmlFor="password">Contraseña</label>
-          <input id="password" name="password" type="password" placeholder="Ingrese la contraseña" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          <button className="primary-button" type="submit">Ingresar</button>
-          <p className="demo-note">Demo académica: el formulario no valida credenciales reales.</p>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            placeholder="Ingrese la contraseña"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          {error && <p style={{ color: '#dc2626', fontSize: '0.9rem', margin: '4px 0' }}>{error}</p>}
+
+          <button className="primary-button" type="submit" disabled={cargando}>
+            {cargando ? 'Validando...' : 'Ingresar'}
+          </button>
+
           <div className="debug-links">
             <strong>Acceso de prueba</strong>
             <span>Para revisar las distintas pantallas:</span>

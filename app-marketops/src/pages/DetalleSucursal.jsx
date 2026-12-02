@@ -4,7 +4,18 @@ import Header from '../components/Header.jsx';
 
 export default function DetalleSucursal({ sucursales, setSucursales }) {
   const { slug } = useParams();
+  
+  const navigate = useNavigate();
+  const usuario = JSON.parse(localStorage.getItem('usuario_marketops'));
 
+  // Si alguien entra directo a /dashboard sin iniciar sesión, lo devuelve al login
+  useEffect(() => {
+    if (!usuario) {
+      navigate('/');
+    }
+  }, [usuario, navigate]);
+
+  if (!usuario) return null;
   // Estados locales para controlar el modal y sus validaciones
   const [equipoAEditar, setEquipoAEditar] = useState(null);
   const [nuevoEstadoPending, setNuevoEstadoPending] = useState('');
