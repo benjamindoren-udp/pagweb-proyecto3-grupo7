@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import {MongoClient, ObjectId} from 'mongodb';
 const app = express();
