@@ -61,6 +61,11 @@ app.post('/api/login', async (req, res) => {
   const { nombre, contrasenia } = req.body;
 
   try {
+
+    if (!nombre || !contrasenia) {
+      return res.status(401).json({ mensaje: 'Usuario o contraseña incorrectos' });
+    }
+
     const usuario = await Usuario.findOne({
       nombre: { $regex: new RegExp(`^${nombre.trim()}$`, 'i') }
     });
@@ -69,15 +74,14 @@ app.post('/api/login', async (req, res) => {
       return res.status(401).json({ mensaje: 'Usuario o contraseña incorrectos' });
     }
 
-  
     const passGuardada = usuario.contrasenia || '';
     const passIngresada = contrasenia || '';
+    const esValida = await bcrypt.compare(passIngresada, passGuardada);
 
-    if (passGuardada !== passIngresada) {
+    if (!esValida) {
       return res.status(401).json({ mensaje: 'Usuario o contraseña incorrectos' });
     }
 
-    
     return res.json({
       _id: usuario._id,
       id: usuario.id,
@@ -91,7 +95,6 @@ app.post('/api/login', async (req, res) => {
     return res.status(500).json({ mensaje: 'Error interno del servidor' });
   }
 });
-
 
 
 app.patch('/api/sucursales/:id', async (req, res) => {
